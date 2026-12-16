@@ -1046,8 +1046,9 @@ class AuthController extends BaseController
                         ->first();
 
                     if (!$existing) {
-                        $periodStart = \Carbon\Carbon::createFromTimestamp($stripeSubscription->current_period_start);
-                        $periodEnd = \Carbon\Carbon::createFromTimestamp($stripeSubscription->current_period_end);
+                        $period = resolveStripeSubscriptionPeriod($stripeSubscription, $localSubscription);
+                        $periodStart = $period['start'];
+                        $periodEnd = $period['end'];
                         $endDate = $periodEnd;
 
                         if ($localSubscription->interval) {

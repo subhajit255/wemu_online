@@ -29,7 +29,7 @@ class StripeWebhookService
             if ($endpointSecret) {
                 $event = Webhook::constructEvent($payload, $sigHeader, $endpointSecret);
             } else {
-                if (config('app.env') === 'production') {
+                if (config('app.env') == 'production') {
                     Log::error('Stripe webhook received but STRIPE_WEBHOOK_SECRET is not configured in production.');
                     return response()->json(['error' => 'Webhook secret not configured'], 500);
                 }
@@ -59,6 +59,7 @@ class StripeWebhookService
                 $this->handleCheckoutSessionCompleted($event->data->object);
                 break;
 
+            case 'invoice.paid':
             case 'invoice.payment_succeeded':
                 $this->handleInvoicePaymentSucceeded($event->data->object);
                 break;
@@ -142,8 +143,9 @@ class StripeWebhookService
                 $localPlan = Subscription::where('stripe_price_id', $stripeSubscription->items->data[0]->price->id)->first();
             }
 
-            $periodStart = Carbon::createFromTimestamp($stripeSubscription->current_period_start);
-            $periodEnd = Carbon::createFromTimestamp($stripeSubscription->current_period_end);
+            $period = resolveStripeSubscriptionPeriod($stripeSubscription, $localPlan);
+            $periodStart = $period['start'];
+            $periodEnd = $period['end'];
 
             $endDate = $periodEnd;
             if ($localPlan && $localPlan->interval) {
@@ -233,7 +235,7 @@ class StripeWebhookService
     protected function handleInvoicePaymentSucceeded($invoice)
     {
         try {
-            $subscriptionId = $invoice->subscription ?? null;
+            $subscriptionId = $this->resolveInvoiceSubscriptionId($invoice);
             if (!$subscriptionId) {
                 return;
             }
@@ -242,8 +244,12 @@ class StripeWebhookService
 
             // Period dates from invoice
             $line = $invoice->lines->data[0] ?? null;
-            $periodStart = ($line && isset($line->period->start)) ? Carbon::createFromTimestamp($line->period->start) : now();
-            $periodEnd = ($line && isset($line->period->end)) ? Carbon::createFromTimestamp($line->period->end) : now()->addMonth();
+            $periodStart = ($line && !empty($line->period->start) && (int) $line->period->start > 0)
+                ? Carbon::createFromTimestamp((int) $line->period->start)
+                : now();
+            $periodEnd = ($line && !empty($line->period->end) && (int) $line->period->end > 0)
+                ? Carbon::createFromTimestamp((int) $line->period->end)
+                : (clone $periodStart)->addMonth();
 
             if ($userSub) {
                 DB::beginTransaction();
@@ -291,8 +297,8 @@ class StripeWebhookService
                 // Subscription not yet in local database (e.g. 3DS completed via mobile app or webhook arrived before redirect)
                 $customerId = $invoice->customer ?? null;
                 $user = User::where('stripe_id', $customerId)->first();
-                if (!$user && !empty($invoice->subscription)) {
-                    $userSub = UserSubscription::where('stripe_id', $invoice->subscription)->first();
+                if (!$user && $subscriptionId) {
+                    $userSub = UserSubscription::where('stripe_id', $subscriptionId)->first();
                     if ($userSub) {
                         $user = User::find($userSub->user_id);
                     }
@@ -358,7 +364,7 @@ class StripeWebhookService
     protected function handleInvoicePaymentFailed($invoice)
     {
         try {
-            $subscriptionId = $invoice->subscription ?? null;
+            $subscriptionId = $this->resolveInvoiceSubscriptionId($invoice);
             if (!$subscriptionId) {
                 return;
             }
@@ -426,12 +432,13 @@ class StripeWebhookService
                     break;
             }
 
-            $periodStart = Carbon::createFromTimestamp($stripeSubscription->current_period_start);
-            $periodEnd = Carbon::createFromTimestamp($stripeSubscription->current_period_end);
+            $period = resolveStripeSubscriptionPeriod($stripeSubscription, $userSub->subscription);
+            $periodStart = $period['start'];
+            $periodEnd = $period['end'];
 
             $cancelAt = null;
-            if ($stripeSubscription->cancel_at) {
-                $cancelAt = Carbon::createFromTimestamp($stripeSubscription->cancel_at);
+            if (!empty($stripeSubscription->cancel_at) && is_numeric($stripeSubscription->cancel_at) && (int) $stripeSubscription->cancel_at > 0) {
+                $cancelAt = Carbon::createFromTimestamp((int) $stripeSubscription->cancel_at);
             } elseif (!empty($stripeSubscription->cancel_at_period_end)) {
                 $cancelAt = $periodEnd;
             }
@@ -487,5 +494,15 @@ class StripeWebhookService
         } catch (\Exception $e) {
             Log::error('Stripe customer.subscription.deleted processing error: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Resolve subscription ID from an Invoice across legacy and 2025-03-31.basil+ Stripe API versions.
+     */
+    protected function resolveInvoiceSubscriptionId($invoice): ?string
+    {
+        return $invoice->subscription
+            ?? ($invoice->parent->subscription_details->subscription ?? null)
+            ?? ($invoice->lines->data[0]->parent->subscription_item_details->subscription ?? null);
     }
 }

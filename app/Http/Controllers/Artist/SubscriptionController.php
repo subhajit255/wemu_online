@@ -210,6 +210,10 @@ class SubscriptionController extends Controller
 
                         $baseDate = $stripeSubscription->trial_end ? \Carbon\Carbon::createFromTimestamp($stripeSubscription->trial_end) : now();
 
+                        $period = resolveStripeSubscriptionPeriod($stripeSubscription, $localSubscription);
+                        $periodStart = $period['start'];
+                        $periodEnd = $period['end'];
+
                         $endDate = null;
                         if ($localSubscription->interval) {
                             $intervalCount = $localSubscription->interval_count > 0 ? $localSubscription->interval_count : 1;
@@ -223,7 +227,9 @@ class SubscriptionController extends Controller
                                 $endDate = (clone $baseDate)->addDays($intervalCount);
                             }
                         } else {
-                            $endDate = $stripeSubscription->cancel_at ? \Carbon\Carbon::createFromTimestamp($stripeSubscription->cancel_at) : \Carbon\Carbon::createFromTimestamp($stripeSubscription->current_period_end);
+                            $endDate = (!empty($stripeSubscription->cancel_at) && is_numeric($stripeSubscription->cancel_at) && (int) $stripeSubscription->cancel_at > 0)
+                                ? \Carbon\Carbon::createFromTimestamp((int) $stripeSubscription->cancel_at)
+                                : $periodEnd;
                         }
 
                         UserSubscription::create([
@@ -233,8 +239,8 @@ class SubscriptionController extends Controller
                             'stripe_id' => $subscriptionId,
                             'stripe_status' => $stripeSubscription->status,
                             'trial_ends_at' => $stripeSubscription->trial_end ? \Carbon\Carbon::createFromTimestamp($stripeSubscription->trial_end) : null,
-                            'current_period_start' => \Carbon\Carbon::createFromTimestamp($stripeSubscription->current_period_start),
-                            'current_period_end' => \Carbon\Carbon::createFromTimestamp($stripeSubscription->current_period_end),
+                            'current_period_start' => $periodStart,
+                            'current_period_end' => $periodEnd,
                             'ends_at' => $endDate,
                             'status' => in_array($stripeSubscription->status, ['active', 'trialing']) ? 1 : 0,
                             'transaction_id' => $session->payment_intent ?? $session->invoice ?? $sessionId,

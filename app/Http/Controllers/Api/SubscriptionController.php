@@ -137,8 +137,9 @@ class SubscriptionController extends BaseController
 
             // 5. Create local UserSubscription (Pending or Active)
             $isActive = in_array($stripeSubscription->status, ['active', 'trialing']);
-            $currentPeriodStart = Carbon::createFromTimestamp($stripeSubscription->current_period_start);
-            $currentPeriodEnd = Carbon::createFromTimestamp($stripeSubscription->current_period_end);
+            $period = resolveStripeSubscriptionPeriod($stripeSubscription, $subscription);
+            $currentPeriodStart = $period['start'];
+            $currentPeriodEnd = $period['end'];
 
             if ($isActive) {
                 // Cancel old active subscriptions

@@ -244,6 +244,74 @@ if (!function_exists('decryptShareId')) {
     }
 }
 
+if (!function_exists('resolveStripeSubscriptionPeriod')) {
+    /**
+     * Resolve current_period_start and current_period_end universally across Stripe API versions.
+     * Supports top-level fields (legacy), items->data[0] (2025-03-31.basil+),
+     * latest_invoice->lines->data[0]->period, and local plan interval fallback.
+     * Never passes null/0 into Carbon::createFromTimestamp().
+     *
+     * @param object|array $stripeSubscription
+     * @param object|null $localPlan
+     * @return array{start: \Carbon\Carbon, end: \Carbon\Carbon}
+     */
+    function resolveStripeSubscriptionPeriod($stripeSubscription, $localPlan = null): array
+    {
+        $sub = is_array($stripeSubscription) ? json_decode(json_encode($stripeSubscription)) : $stripeSubscription;
+
+        $startTs = $sub->current_period_start
+            ?? ($sub->items->data[0]->current_period_start ?? null)
+            ?? ($sub->latest_invoice->lines->data[0]->period->start ?? null);
+
+        $endTs = $sub->current_period_end
+            ?? ($sub->items->data[0]->current_period_end ?? null)
+            ?? ($sub->latest_invoice->lines->data[0]->period->end ?? null);
+
+        $periodStart = (is_numeric($startTs) && (int) $startTs > 0)
+            ? \Carbon\Carbon::createFromTimestamp((int) $startTs)
+            : now();
+
+        $periodEnd = (is_numeric($endTs) && (int) $endTs > 0)
+            ? \Carbon\Carbon::createFromTimestamp((int) $endTs)
+            : null;
+
+        if (!$periodEnd) {
+            $baseDate = (!empty($sub->trial_end) && is_numeric($sub->trial_end) && (int) $sub->trial_end > 0)
+                ? \Carbon\Carbon::createFromTimestamp((int) $sub->trial_end)
+                : (clone $periodStart);
+
+            if ($localPlan && !empty($localPlan->interval)) {
+                $intervalCount = (!empty($localPlan->interval_count) && $localPlan->interval_count > 0)
+                    ? (int) $localPlan->interval_count
+                    : 1;
+
+                switch ($localPlan->interval) {
+                    case 'year':
+                        $periodEnd = (clone $baseDate)->addYears($intervalCount);
+                        break;
+                    case 'week':
+                        $periodEnd = (clone $baseDate)->addWeeks($intervalCount);
+                        break;
+                    case 'day':
+                        $periodEnd = (clone $baseDate)->addDays($intervalCount);
+                        break;
+                    case 'month':
+                    default:
+                        $periodEnd = (clone $baseDate)->addMonths($intervalCount);
+                        break;
+                }
+            } else {
+                $periodEnd = (clone $baseDate)->addMonth();
+            }
+        }
+
+        return [
+            'start' => $periodStart,
+            'end' => $periodEnd,
+        ];
+    }
+}
+
 if (!function_exists('human_date')) {
     function human_date($date)
     {
