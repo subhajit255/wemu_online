@@ -241,10 +241,17 @@ class MasterController extends BaseController
      *         required=false,
      *         @OA\Schema(type="integer")
      *     ),
+     *     @OA\Parameter(
+     *         name="seed",
+     *         in="query",
+     *         description="Optional seed for consistent random pagination",
+     *         required=false,
+     *         @OA\Schema(type="string")
+     *     ),
      *     @OA\Response(response=200, description="Songs fetched successfully")
      * )
      */
-    public function songsByGenre($genreId)
+    public function songsByGenre($genreId, Request $request)
     {
         $validator = Validator::make(
             ['genre_id' => $genreId],
@@ -256,7 +263,17 @@ class MasterController extends BaseController
             return $this->responseJson(false, 422, $validator->errors()->first(), []);
         }
         try {
-            $songs = Song::where('genre_id', $genreId)->with('artist', 'album', 'genre')->paginate(10);
+            $query = Song::where('genre_id', $genreId)->with('artist', 'album', 'genre');
+
+            $seed = $request->seed;
+            if ($seed) {
+                $seedInt = is_numeric($seed) ? (int) $seed : crc32($seed);
+                $query->inRandomOrder($seedInt);
+            } else {
+                $query->inRandomOrder();
+            }
+
+            $songs = $query->paginate($request->per_page ?? 10);
             return $this->responseJson(true, 200, 'Songs fetched successfully', new PaginateSongCollection($songs));
         } catch (\Throwable $th) {
             logger($th->getMessage() . '--' . $th->getLine() . '--' . $th->getFile());

@@ -1457,6 +1457,15 @@
                         "schema": {
                             "type": "integer"
                         }
+                    },
+                    {
+                        "name": "seed",
+                        "in": "query",
+                        "description": "Optional seed for consistent random pagination",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
                     }
                 ],
                 "responses": {

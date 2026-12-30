@@ -89,46 +89,6 @@ Route::middleware('auth:api')->group(function () {
     Route::get('/dashboard/section-details', [DashboardController::class, 'sectionDetails'])->name('user.dashboard.sectionDetails');
     Route::get('/artist/analytics/streams', [AnalyticsController::class, 'artistStreamsChart'])->name('artist.analytics.streams');
 
-    // Route::controller(UserController::class)->group(function () {
-    //     Route::post('/user/list', 'userList')->name('user.list');
-    //     Route::get('/user/get/profile', 'profileDetails')->name('user.get.profile');
-    //     Route::post('/user/update/profile', 'updateProfile')->name('user.update.profile');
-    //     Route::post('/user/income/add', 'userIncomeAdd')->name('user.income.add')->middleware('CheckSubscription');
-    //     Route::post('/user/income/recurring/stop', 'userIncomeRecurringStop')->name('user.income.recurring.stop');
-    //     Route::post('/user/income/list', 'userIncomeList')->name('user.income.list');
-    //     Route::post('/user/income/delete', 'userIncomeDelete')->name('user.income.delete');
-    //     Route::post('/user/item/add', 'userItemAdd')->name('user.item.add')->middleware('CheckSubscription');
-    //     Route::post('/user/item/list', 'userItemList')->name('user.item.list');
-    //     Route::post('/user/item/delete', 'userItemDelete')->name('user.item.delete');
-    //     Route::post('/user/item/image/delete', 'userItemImageDelete')->name('user.item.delete');
-    //     Route::post('/user/expense/add', 'userExpenseAdd')->name('user.expense.add')->middleware('CheckSubscription');
-    //     Route::post('/user/expense/recurring/stop', 'userExpenseRecurringStop')->name('user.expense.recurring.stop');
-    //     Route::post('/user/expense/delete', 'userExpenseDelete')->name('user.expense.delete');
-    //     Route::post('/user/expense/list', 'userExpenseList')->name('user.expense.list');
-    //     Route::post('/user/budget/add', 'userBudgetAdd')->name('user.budget.add')->middleware('CheckSubscription');
-    //     Route::post('/user/budget/recurring/stop', 'userBudgetRecurringStop')->name('user.budget.recurring.stop');
-    //     Route::post('/user/budget/delete', 'userBudgetDelete')->name('user.budget.delete');
-    //     Route::post('/user/budget/list', 'userBudgetList')->name('user.budget.list');
-    //     Route::post('/user/goal/add', 'userGoalAdd')->name('user.goal.add')->middleware('CheckSubscription');
-    //     Route::post('/user/goal/delete', 'userGoalDelete')->name('user.goal.delete');
-    //     Route::post('/user/goal/list', 'userGoalList')->name('user.goal.add');
-    //     Route::post('/user/statistics', 'userStatistics')->name('user.statistics');
-    //     Route::post('/user/goal/mark', 'userGoalMark')->name('user.goal.mark');
-    //     Route::post('/user/task/mark', 'userTaskMark')->name('user.task.mark');
-    //     Route::post('/user/task/delete', 'userTaskDelete')->name('user.task.delete');
-    //     Route::post('/user/notification/list', 'userNotificationList')->name('user.notification.list');
-    //     Route::post('/user/notification/delete', 'userNotificationDelete')->name('user.notification.delete');
-    //     Route::get('/user/subscription/list', 'userSubscriptionList')->name('user.subscription.list');
-
-    //     Route::post('/user/subscription/purchase', 'userSubscriptionPurchase')->name('user.subscription.purchase');
-    //     Route::post('/user/subscription/response', 'userSubscriptionResponse')->name('user.subscription.response');
-
-    //     Route::get('/coupon/list', 'couponList')->name('coupon.list');
-    //     Route::get('/banner/list', 'bannerList')->name('banner.list');
-
-    //     Route::post('/account/delete', 'deleteAccount')->name('account.delete');
-    // });
-
     Route::controller(SubscriptionController::class)->group(function () {
         Route::post('/user/subscription/purchase', 'purchase')->name('user.subscription.purchase');
         Route::post('/user/subscription/update-payment-method', 'updatePaymentMethod')->name('user.subscription.update-payment-method');
@@ -198,8 +158,3 @@ Route::post('/cron/publish-scheduled-albums', function () {
         'message' => 'Scheduled albums command executed successfully.'
     ]);
 });
-
-Route::get('/debug-auth', fn() => [
-    'header' => request()->header('Authorization'),
-    'bearer' => request()->bearerToken(),
-]);
