@@ -2188,6 +2188,49 @@
                 ]
             }
         },
+        "/api/user/subscription/update-payment-method": {
+            "post": {
+                "tags": [
+                    "Subscription"
+                ],
+                "summary": "Update payment method for active subscription",
+                "operationId": "04d22066f12745bb9abc2e4bd68aaf41",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "required": [
+                                    "payment_method_id"
+                                ],
+                                "properties": {
+                                    "payment_method_id": {
+                                        "type": "string"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Payment method updated successfully"
+                    },
+                    "404": {
+                        "description": "No active Stripe subscription found"
+                    },
+                    "422": {
+                        "description": "Validation error"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
         "/api/recently-played": {
             "get": {
                 "tags": [

@@ -189,4 +189,37 @@ trait StripeTrait
         $stripe = new \Stripe\StripeClient(config('services.stripe.secret'));
         return $stripe->subscriptions->cancel($subscriptionId);
     }
+
+    /**
+     * Update the default payment method on both the Stripe Customer and active Subscription.
+     */
+    public function updateSubscriptionPaymentMethod(string $customerId, string $paymentMethodId, ?string $subscriptionId = null): array
+    {
+        $stripe = new \Stripe\StripeClient(config('services.stripe.secret'));
+        $paymentMethod = $this->attachPaymentMethodToCustomer($customerId, $paymentMethodId);
+
+        $updatedSubscription = null;
+        if ($subscriptionId) {
+            $updatedSubscription = $stripe->subscriptions->update($subscriptionId, [
+                'default_payment_method' => $paymentMethod->id,
+            ]);
+        }
+
+        return [
+            'payment_method' => $paymentMethod,
+            'subscription' => $updatedSubscription,
+        ];
+    }
+
+    /**
+     * Create a Stripe Customer Billing Portal session.
+     */
+    public function createBillingPortalSession(string $customerId, string $returnUrl)
+    {
+        $stripe = new \Stripe\StripeClient(config('services.stripe.secret'));
+        return $stripe->billingPortal->sessions->create([
+            'customer' => $customerId,
+            'return_url' => $returnUrl,
+        ]);
+    }
 }

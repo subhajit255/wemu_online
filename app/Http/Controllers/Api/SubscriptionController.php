@@ -309,4 +309,72 @@ class SubscriptionController extends BaseController
             return $this->responseJson(false, 500, config('constants.CATCH_ERROR_MSG', 'Something went wrong'), []);
         }
     }
+
+    /**
+     * @OA\Post(
+     *     path="/api/user/subscription/update-payment-method",
+     *     summary="Update payment method for active subscription",
+     *     tags={"Subscription"},
+     *     security={{"bearerAuth": {}}},
+     *     @OA\RequestBody(
+     *         required=true,
+     *         @OA\MediaType(
+     *             mediaType="multipart/form-data",
+     *             @OA\Schema(
+     *                 @OA\Property(property="payment_method_id", type="string"),
+     *                 required={"payment_method_id"}
+     *             )
+     *         )
+     *     ),
+     *     @OA\Response(response=200, description="Payment method updated successfully"),
+     *     @OA\Response(response=404, description="No active Stripe subscription found"),
+     *     @OA\Response(response=422, description="Validation error")
+     * )
+     */
+    public function updatePaymentMethod(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'payment_method_id' => 'required|string',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->responseJson(false, 422, $validator->errors()->first(), []);
+        }
+
+        try {
+            $user = auth()->user();
+
+            $activeSubscription = UserSubscription::where('user_id', $user->id)
+                ->where('status', 1)
+                ->whereNotNull('stripe_id')
+                ->latest()
+                ->first();
+
+            if (!$activeSubscription) {
+                return $this->responseJson(false, 404, 'No active Stripe subscription found', []);
+            }
+
+            $customerId = $this->ensureStripeCustomer($user);
+            $result = $this->updateSubscriptionPaymentMethod(
+                $customerId,
+                $request->payment_method_id,
+                $activeSubscription->stripe_id
+            );
+
+            $paymentMethod = $result['payment_method'];
+
+            return $this->responseJson(true, 200, 'Payment method updated successfully', [
+                'payment_method_id' => $paymentMethod->id,
+                'brand' => $paymentMethod->card->brand ?? null,
+                'last4' => $paymentMethod->card->last4 ?? null,
+                'exp_month' => $paymentMethod->card->exp_month ?? null,
+                'exp_year' => $paymentMethod->card->exp_year ?? null,
+            ]);
+        } catch (\Stripe\Exception\ApiErrorException $e) {
+            return $this->responseJson(false, 400, $e->getMessage(), []);
+        } catch (\Throwable $th) {
+            logger($th->getMessage() . '--' . $th->getLine() . '--' . $th->getFile());
+            return $this->responseJson(false, 500, config('constants.CATCH_ERROR_MSG', 'Something went wrong'), []);
+        }
+    }
 }

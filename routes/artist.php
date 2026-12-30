@@ -81,6 +81,7 @@ Route::as('artist.')->group(function () {
             Route::get('subscription/plans', 'plans')->name('subscription.plans');
             Route::post('subscription/checkout', 'checkout')->name('subscription.checkout');
             Route::get('subscription/checkout/success', 'checkoutSuccess')->name('subscription.checkout.success');
+            Route::get('subscription/billing-portal', 'billingPortal')->name('subscription.billing-portal');
         });
         Route::controller(\App\Http\Controllers\Artist\FaqController::class)->group(function () {
             Route::get('faq', 'index')->name('faq.index');

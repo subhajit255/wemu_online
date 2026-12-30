@@ -323,4 +323,17 @@ class SubscriptionController extends Controller
         
         $user->update(['subscription_type' => $subscription->id]);
     }
+
+    public function billingPortal()
+    {
+        $user = auth()->user();
+
+        try {
+            $customerId = $this->ensureStripeCustomer($user);
+            $session = $this->createBillingPortalSession($customerId, route('artist.subscription.index'));
+            return redirect()->away($session->url);
+        } catch (\Exception $e) {
+            return redirect()->back()->with('error', 'Unable to open billing portal: ' . $e->getMessage());
+        }
+    }
 }

@@ -9,6 +9,9 @@
             <span class="text-muted fs-7 my-1 pt-1">View your subscription history and details</span>
         </div>
         <div class="d-flex align-items-center gap-2 gap-lg-3">
+            @if(auth()->user()->stripe_id)
+                <a href="{{ route('artist.subscription.billing-portal') }}" class="btn btn-sm fw-bold btn-light-primary">Manage Billing / Update Card</a>
+            @endif
             <a href="{{ route('artist.subscription.plans') }}" class="btn btn-sm fw-bold btn-primary">Take New Subscription</a>
         </div>
     </div>
